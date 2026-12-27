@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { recommendAsset } from '@/lib/asset-matcher';
 import type {
   AssetRecommendation,
   RepositoryAsset,
@@ -56,6 +57,63 @@ afterEach(() => {
 });
 
 describe('RecommendedAsset', () => {
+  it('labels a conflicting recommendation and warns before downloading', () => {
+    const armAsset = {
+      ...asset,
+      name: 'tool-windows-arm64.exe',
+      architecture: 'arm64',
+      format: 'exe'
+    };
+    const result = recommendAsset(
+      [armAsset],
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+    );
+    const props = {
+      release: { ...release, assets: [armAsset, asset] },
+      repository,
+      recommendation: result,
+      proxyPath: '/api/ghproxy/test'
+    };
+    const { rerender } = render(
+      <RecommendedAsset {...props} asset={armAsset} isManualSelection={false} />
+    );
+    expect(result.assetId).toBe(armAsset.id);
+    expect(screen.getByText('Recommended · Likely match')).toBeVisible();
+    expect(
+      screen.getByText(/File architecture: Arm64. Detected architecture: X64/)
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+
+    rerender(
+      <RecommendedAsset
+        {...props}
+        asset={{ ...armAsset, platform: 'linux' }}
+        isManualSelection
+      />
+    );
+    expect(screen.getByText('Manual selection')).toBeVisible();
+    expect(
+      screen.getByText(/File platform: Linux. Detected platform: Windows/)
+    ).toBeVisible();
+
+    rerender(<RecommendedAsset {...props} asset={asset} isManualSelection />);
+    expect(
+      screen.queryByText(/may not run on your device/)
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <RecommendedAsset
+        {...props}
+        asset={armAsset}
+        recommendation={{ ...result, architecture: null }}
+        isManualSelection
+      />
+    );
+    expect(
+      screen.queryByText(/may not run on your device/)
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps clipboard rejection feedback outside the card', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
     const user = userEvent.setup();

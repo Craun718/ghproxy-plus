@@ -195,8 +195,20 @@ export function RecommendedAsset({
   const confidence = isManualSelection
     ? 'Manual selection'
     : recommendation?.confidence === 'exact'
-      ? 'Exact match'
-      : 'Likely match';
+      ? 'Recommended · Exact match'
+      : 'Recommended · Likely match';
+  const conflicts = [
+    {
+      label: 'platform',
+      file: asset.platform,
+      device: recommendation?.platform
+    },
+    {
+      label: 'architecture',
+      file: asset.architecture,
+      device: recommendation?.architecture
+    }
+  ].filter(({ file, device }) => file && device && file !== device);
 
   return (
     <>
@@ -257,6 +269,26 @@ export function RecommendedAsset({
         </div>
         <CardFooter className="flex-col items-stretch gap-4 border-t">
           {children}
+          {conflicts.length > 0 ? (
+            <output
+              className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm"
+              aria-live="polite"
+            >
+              <TriangleAlert
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                This file may not run on your device.{' '}
+                {conflicts
+                  .map(
+                    ({ label, file, device }) =>
+                      `File ${label}: ${titleCase(file)}. Detected ${label}: ${titleCase(device ?? null)}.`
+                  )
+                  .join(' ')}
+              </span>
+            </output>
+          ) : null}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <Button
               size="lg"
