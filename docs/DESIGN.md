@@ -3,9 +3,9 @@
 ## 文档状态
 
 - 状态：当前工作区权威方案（Source of Truth）；P15 API 文档 ping 示例动态使用
-  当前 origin 已完成；P16 Safari 真实部署下载路由待实施；P17 Release 页面解析
-  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成
-- 最近更新：2026-11-02
+  当前 origin 已完成；P16 Safari 下载路由代码已落地，真实部署待验证；P17 Release 页面解析
+  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成；P23 下载兼容性、分享恢复与 Release 分页实施中
+- 最近更新：2026-12-27
 - 适用范围：前端产品交互、前端架构、前后端数据边界、工程规范与验收标准
 - 配套清单：根目录 `TODO.md`
 
@@ -680,7 +680,7 @@ pnpm build
   `window.location.origin`，使开发与部署环境的协议、域名和端口自动匹配。
 - P1：补充 `/docs` 回归覆盖并运行全部质量门禁，同步本文档与 `TODO.md`。
 
-### P16：Safari 真实部署下载路由（待实施）
+### P16：Safari 真实部署下载路由（代码已落地，待验证）
 
 已在 `https://gpp.natsuu.top` 的真实部署上稳定复现：Safari 在 `/download`
 点击 Download 后，顶层导航到 `/api/ghproxy/...` 会被 Cloudflare Assets 的
@@ -689,13 +689,12 @@ pnpm build
 200 `application/octet-stream` 和 `Content-Disposition: attachment`，blob
 下载可以落盘，因此 CSP 错误不是本次失败原因。
 
-- P0：在 `wrangler.jsonc` 的 `assets` 中增加 `run_worker_first: ["/api/*"]`，
+- P0（已完成）：在 `wrangler.jsonc` 的 `assets` 中增加 `run_worker_first: ["/api/*"]`，
   确保 `/api/ghproxy/*` 先进入 Worker，再由静态资产 SPA fallback 处理未知
   前端路由。
-- P1：`src/api/ghproxy.ts` 需要兼容 Cloudflare 文档导航重写后的编码路径，
-  例如 `https%3A/github.com/...` 或 `https%3A%2F%2Fgithub.com/...`；现有
-  `.replace(/^https?:\/+/, 'https://')` 只能处理原始 `https://...` 形式。
-  增加纯函数归一化和单元回归，覆盖原始、编码冒号和编码斜杠三种路径。
+- P1（已完成）：`src/api/ghproxy.ts` 已兼容 Cloudflare 文档导航重写后的编码路径，
+  例如 `https%3A/github.com/...` 或 `https%3A%2F%2Fgithub.com/...`。归一化和单元测试
+  覆盖原始、编码冒号和编码斜杠三种路径。
 - P2：补充真实部署验证脚本，用 Safari WebDriver 点击 Download，确认
   `~/Downloads` 出现对应文件且页面不跳转到 SPA HTML。
 - P3：用户完成 Wrangler 认证后部署，再用真实部署重新跑 Safari 验证；通过后
@@ -744,7 +743,7 @@ pnpm build
   typecheck、Biome、109 项单元/组件测试、24 项 E2E、生产构建与 Wrangler dry-run
   均已通过。本地发布提交与 `v2.1.0` tag 已获用户授权；远端推送和 GitHub
   Release 尚未执行。
-- P16 Safari 真实部署下载路由仍待实施，不计入本次发布，不宣称线上已修复或部署。
+- P16 Safari 真实部署下载路由仍待线上验证，不计入本次发布，不宣称线上已修复或部署。
 - 创建提交需用户明确授权；Git 分支及 tag 必须由用户手动推送。远端具备对应
   提交和 tag 后再发布 GitHub Release，发布不得触发未授权的代码推送或真实部署。
 
@@ -763,6 +762,19 @@ pnpm build
 - 单独创建版本升级提交；仅纳入版本字段与相关文档，不纳入工作区已有包管理器及
   锁文件改动。本次不创建 tag、不推送、不发布远端 Release 或部署。
 - 已通过类型检查、Biome、109 项测试与生产构建，并确认产物包含新版本。
+
+### P23：下载兼容性、分享恢复与 Release 分页（实施中）
+
+- 保留推荐候选和评分。在结果卡及资产列表标记推荐项，当前选择出现已知的设备平台或
+  架构冲突时，在下载按钮前给出文字警告，允许继续下载或复制链接。
+- 分享参数保持 repo、release、asset。以 tag、资产来源和完整文件名生成跨数据
+  来源的标识。兼容旧链接，仅在相同版本内恢复唯一匹配的旧资产。无匹配时保留推荐
+  标记，由用户确认下载项。
+- 生成源码归档 URL 时逐段编码 tag 或分支名，保留 ref 中的斜杠。
+- REST Release 首批加载 20 条，后续按需分页。在已加载范围搜索，合并时按 tag 去重。
+  分享指定版本不在首批时按 tag 查找，兼容旧数字 ID。后续分页匿名发起，失败保留
+  已有结果与选择。HTML 兜底仍仅支持最新 Release。
+- 验证分享、兼容性、末页、重复页、分页失败与换仓，记录大型夹具首批负载和结果耗时。
 
 ## 10. 验收定义
 
