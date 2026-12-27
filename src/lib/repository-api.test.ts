@@ -117,6 +117,48 @@ describe('fetchRepository', () => {
     ]);
   });
 
+  it.each(['tags', 'heads'] as const)(
+    'encodes reserved characters in %s source archives',
+    async (refType) => {
+      const ref = 'scope/构建#7%';
+      const releases =
+        refType === 'tags'
+          ? releaseResponse().map((release) => ({ ...release, tag_name: ref }))
+          : [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: string) =>
+          Promise.resolve(
+            Response.json(
+              input.includes('/releases?')
+                ? releases
+                : {
+                    ...repository,
+                    default_branch: ref
+                  }
+            )
+          )
+        )
+      );
+      const result = await fetchRepository('owner', 'repo');
+      const archives = result.releases[0].assets.filter(
+        ({ kind }) => kind === 'source'
+      );
+      expect(archives).toHaveLength(2);
+      expect(
+        archives.map(({ downloadUrl }) => new URL(downloadUrl).pathname)
+      ).toEqual(
+        ['tar.gz', 'zip'].map(
+          (format) =>
+            `/owner/repo/archive/refs/${refType}/scope/%E6%9E%84%E5%BB%BA%237%25.${format}`
+        )
+      );
+      expect(
+        archives.every(({ downloadUrl }) => !new URL(downloadUrl).hash)
+      ).toBe(true);
+    }
+  );
+
   it('sends a temporary token only to GitHub in Authorization headers', async () => {
     const fetchMock = vi.fn(
       (input: string | URL | Request, _requestInit?: RequestInit) =>

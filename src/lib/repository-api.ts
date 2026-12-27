@@ -37,10 +37,11 @@ function getSourceCodeAssets(
   ref: string,
   refType: 'tags' | 'heads' = 'tags'
 ): GitHubRelease['assets'] {
+  const encodedRef = ref.split('/').map(encodeURIComponent).join('/');
   return ['tar.gz', 'zip'].map((format) => ({
     archiveRefType: refType,
     name: `SourceCode-${ref}.${format}`,
-    browser_download_url: `https://github.com/${owner}/${repo}/archive/refs/${refType}/${ref}.${format}`
+    browser_download_url: `https://github.com/${owner}/${repo}/archive/refs/${refType}/${encodedRef}.${format}`
   }));
 }
 
