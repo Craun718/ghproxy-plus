@@ -36,7 +36,7 @@ function mockGitHubRepository(
     vi.fn((input: string | URL | Request) =>
       Promise.resolve(
         Response.json(
-          String(input).endsWith('/releases?per_page=100')
+          String(input).endsWith('/releases?per_page=20')
             ? releases
             : repository
         )

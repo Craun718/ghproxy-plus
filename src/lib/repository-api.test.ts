@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GitHubRelease, GitHubRepository } from './github-types';
-import { fetchRepository, normalizeRepositoryResponse } from './repository-api';
+import {
+  fetchRepository,
+  fetchRepositoryReleasePage,
+  normalizeRepositoryResponse
+} from './repository-api';
 
 const repository: GitHubRepository = {
   name: 'repo',
@@ -95,7 +99,7 @@ describe('fetchRepository', () => {
     const fetchMock = vi.fn(
       (input: string | URL | Request, _requestInit?: RequestInit) =>
         Promise.resolve(
-          String(input).endsWith('/releases?per_page=100')
+          String(input).endsWith('/releases?per_page=20')
             ? Response.json(releaseResponse())
             : Response.json(repository)
         )
@@ -107,7 +111,7 @@ describe('fetchRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       'https://api.github.com/repos/owner/repo',
-      'https://api.github.com/repos/owner/repo/releases?per_page=100'
+      'https://api.github.com/repos/owner/repo/releases?per_page=20'
     ]);
     expect(result.repository.fullName).toBe('owner/repo');
     expect(result.releases[0]?.assets.map((asset) => asset.kind)).toEqual([
@@ -159,11 +163,86 @@ describe('fetchRepository', () => {
     }
   );
 
+  it('looks up an older shared tag directly and paginates anonymously', async () => {
+    const [example] = releaseResponse();
+    const releases = Array.from({ length: 101 }, (_, index) => ({
+      ...example,
+      id: index + 1,
+      tag_name: `v${index + 1}`
+    }));
+    const fetchMock = vi.fn((input: string, _init?: RequestInit) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/tags/v101'))
+        return Promise.resolve(Response.json(releases[100]));
+      if (url.pathname.endsWith('/releases')) {
+        const offset = (Number(url.searchParams.get('page') ?? 1) - 1) * 20;
+        return Promise.resolve(
+          Response.json(releases.slice(offset, offset + 20))
+        );
+      }
+      return Promise.resolve(Response.json(repository));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const initial = await fetchRepository('owner', 'repo', {
+      releaseId: 'v101',
+      token: 'temporary'
+    });
+    expect(
+      fetchMock.mock.calls.slice(0, 3).map(([url]) => new URL(url).pathname)
+    ).toEqual([
+      '/repos/owner/repo',
+      '/repos/owner/repo/releases',
+      '/repos/owner/repo/releases/tags/v101'
+    ]);
+    expect(initial.releases).toHaveLength(21);
+    expect(initial.releases.slice(-1)[0]?.tagName).toBe('v101');
+    expect(initial.nextPage).toBe(2);
+    expect(
+      new Headers(fetchMock.mock.calls[2][1]?.headers).get('Authorization')
+    ).toBe('Bearer temporary');
+
+    for (let page = 2; page <= 6; page += 1) {
+      const result = await fetchRepositoryReleasePage('owner', 'repo', page);
+      expect(
+        new Headers(fetchMock.mock.calls.slice(-1)[0]?.[1]?.headers).has(
+          'Authorization'
+        )
+      ).toBe(false);
+      expect(result.nextPage).toBe(page === 6 ? null : page + 1);
+      if (page === 6)
+        expect(result.releases.map(({ tagName }) => tagName)).toEqual(['v101']);
+    }
+  });
+
+  it('tries the legacy numeric endpoint only after a tag lookup returns 404', async () => {
+    const [release] = releaseResponse();
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith('/tags/101'))
+        return Promise.resolve(new Response(null, { status: 404 }));
+      if (url.endsWith('/releases/101'))
+        return Promise.resolve(
+          Response.json({ ...release, id: 101, tag_name: 'old-version' })
+        );
+      return Promise.resolve(
+        Response.json(url.includes('/releases?') ? [release] : repository)
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await fetchRepository('owner', 'repo', { releaseId: '101' });
+    expect(result.releases.slice(-1)[0]?.tagName).toBe('old-version');
+    expect(
+      fetchMock.mock.calls.slice(2).map(([url]) => new URL(url).pathname)
+    ).toEqual([
+      '/repos/owner/repo/releases/tags/101',
+      '/repos/owner/repo/releases/101'
+    ]);
+  });
+
   it('sends a temporary token only to GitHub in Authorization headers', async () => {
     const fetchMock = vi.fn(
       (input: string | URL | Request, _requestInit?: RequestInit) =>
         Promise.resolve(
-          String(input).endsWith('/releases?per_page=100')
+          String(input).endsWith('/releases?per_page=20')
             ? Response.json(releaseResponse())
             : Response.json(repository)
         )
@@ -192,7 +271,7 @@ describe('fetchRepository', () => {
       'fetch',
       vi.fn((input: string | URL | Request) =>
         Promise.resolve(
-          String(input).endsWith('/releases?per_page=100')
+          String(input).endsWith('/releases?per_page=20')
             ? Response.json([])
             : Response.json(repository)
         )
@@ -250,7 +329,7 @@ describe('fetchRepository', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
       'https://api.github.com/repos/owner/repo',
-      'https://api.github.com/repos/owner/repo/releases?per_page=100',
+      'https://api.github.com/repos/owner/repo/releases?per_page=20',
       '/api/ghproxy/https://github.com/owner/repo/releases/latest',
       `/api/ghproxy/https://github.com/owner/repo/releases/expanded_assets/${encodedTagName}`
     ]);

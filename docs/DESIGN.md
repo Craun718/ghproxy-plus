@@ -4,7 +4,7 @@
 
 - 状态：当前工作区权威方案（Source of Truth）；P15 API 文档 ping 示例动态使用
   当前 origin 已完成；P16 Safari 下载路由代码已落地，真实部署待验证；P17 Release 页面解析
-  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成；P23 下载兼容性、分享恢复与 Release 分页实施中
+  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成；P23 下载兼容性、分享恢复与 Release 分页已实现
 - 最近更新：2026-12-27
 - 适用范围：前端产品交互、前端架构、前后端数据边界、工程规范与验收标准
 - 配套清单：根目录 `TODO.md`
@@ -395,7 +395,7 @@ PR #2 的 Cloudflare 预览环境已经验证：匿名 GitHub API 请求经 Work
 
 ```text
 GET https://api.github.com/repos/:owner/:repo
-GET https://api.github.com/repos/:owner/:repo/releases?per_page=100
+GET https://api.github.com/repos/:owner/:repo/releases?per_page=20
 ```
 
 - `src/lib/repository-api.ts` 是唯一允许访问这些端点和接触 GitHub 原始响应的客户端
@@ -763,7 +763,7 @@ pnpm build
   锁文件改动。本次不创建 tag、不推送、不发布远端 Release 或部署。
 - 已通过类型检查、Biome、109 项测试与生产构建，并确认产物包含新版本。
 
-### P23：下载兼容性、分享恢复与 Release 分页（实施中）
+### P23：下载兼容性、分享恢复与 Release 分页（已完成）
 
 - 保留推荐候选和评分。在结果卡及资产列表标记推荐项，当前选择出现已知的设备平台或
   架构冲突时，在下载按钮前给出文字警告，允许继续下载或复制链接。
@@ -774,7 +774,10 @@ pnpm build
 - REST Release 首批加载 20 条，后续按需分页。在已加载范围搜索，合并时按 tag 去重。
   分享指定版本不在首批时按 tag 查找，兼容旧数字 ID。后续分页匿名发起，失败保留
   已有结果与选择。HTML 兜底仍仅支持最新 Release。
-- 验证分享、兼容性、末页、重复页、分页失败与换仓，记录大型夹具首批负载和结果耗时。
+- 本地 Chrome 使用 101 个 Release、每个 Release 28 个资产的模拟仓库重复测量 9 次。
+  首次查询仍发出 2 个 GET。Release 首批 JSON 从 606,496 B 降至 121,135 B，
+  gzip 从 19,592 B 降至 4,217 B。提交查询到下载按钮可见的中位耗时从 91 ms 降至
+  86 ms。耗时反映本地模拟环境。
 
 ## 10. 验收定义
 

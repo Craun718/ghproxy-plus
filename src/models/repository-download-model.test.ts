@@ -147,6 +147,80 @@ describe('repository download model', () => {
     expect(model.getState().selectedAssetId).toBe(asset.id);
   });
 
+  it('retries a failed page and deduplicates tags without changing the selection', async () => {
+    const response = { ...createResponse(), nextPage: 2 };
+    const release = response.releases[0];
+    const next = { ...release, id: '101', tagName: 'v101' };
+    const fetchPage = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new RepositoryApiError('rate-limit', 'Rate limited', 429)
+      )
+      .mockResolvedValueOnce({
+        releases: [release, next, next],
+        nextPage: null
+      });
+    const model = createRepositoryDownloadModel(
+      vi.fn().mockResolvedValue(response),
+      fetchPage
+    );
+    await model
+      .getState()
+      .resolveRepository('owner/repo', { token: 'test-token' });
+    model.getState().selectAsset('asset-windows');
+
+    await model.getState().loadMoreReleases();
+    expect(model.getState().releasePageError?.code).toBe('rate-limit');
+    expect(model.getState().releases).toEqual([release]);
+    expect(model.getState().selectedAssetId).toBe('asset-windows');
+
+    await model.getState().loadMoreReleases();
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      'owner',
+      'repo',
+      2,
+      expect.any(AbortSignal)
+    );
+    expect(model.getState().releases).toEqual([release, next]);
+    expect(model.getState().selectedAssetId).toBe('asset-windows');
+    expect(model.getState().nextReleasePage).toBeNull();
+    expect(model.getState().releasePageError).toBeNull();
+  });
+
+  it('aborts an in-flight page on a new query and ignores a late response', async () => {
+    const first = { ...createResponse(), nextPage: 2 };
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(createResponse('owner/newer'));
+    let finishPage: (result: {
+      releases: typeof first.releases;
+      nextPage: null;
+    }) => void = () => {};
+    const fetchPage = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishPage = resolve;
+        })
+    );
+    const model = createRepositoryDownloadModel(fetcher, fetchPage);
+
+    await model.getState().resolveRepository('owner/repo');
+    const loading = model.getState().loadMoreReleases();
+    await model.getState().loadMoreReleases();
+    expect(fetchPage).toHaveBeenCalledOnce();
+    await model.getState().resolveRepository('owner/newer');
+    expect(fetchPage.mock.calls[0][3].aborted).toBe(true);
+    finishPage({
+      releases: [{ ...first.releases[0], tagName: 'stale' }],
+      nextPage: null
+    });
+    await loading;
+    expect(model.getState().releases.map(({ tagName }) => tagName)).toEqual([
+      'v1.0.0'
+    ]);
+  });
+
   it('does not call the API for invalid input', async () => {
     const fetcher = vi.fn().mockResolvedValue(createResponse());
     const model = createRepositoryDownloadModel(fetcher);

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Combobox,
   ComboboxContent,
@@ -11,10 +12,18 @@ import {
 import { Label } from '@/components/ui/label';
 import type { RepositoryRelease } from '@/models/repository-download-types';
 
+export interface ReleasePagination {
+  hasMore: boolean;
+  isLoading: boolean;
+  errorMessage?: string;
+  onLoadMore: () => void;
+}
+
 interface ReleasePickerProps {
   releases: RepositoryRelease[];
   selectedReleaseId: string | null;
   onSelect: (releaseId: string) => void;
+  pagination?: ReleasePagination;
 }
 
 function getReleaseLabel(release: RepositoryRelease) {
@@ -33,7 +42,8 @@ function matchesRelease(release: RepositoryRelease, query: string) {
 export function ReleasePicker({
   releases,
   selectedReleaseId,
-  onSelect
+  onSelect,
+  pagination
 }: ReleasePickerProps) {
   const inputId = useId();
   const selectedRelease =
@@ -102,9 +112,31 @@ export function ReleasePicker({
         </ComboboxContent>
       </Combobox>
       <p className="text-xs text-muted-foreground">
-        Search by release name or tag. All {releases.length} releases are
-        available.
+        {pagination?.hasMore
+          ? `Search by name or tag across ${releases.length} loaded releases.`
+          : `Search by release name or tag. All ${releases.length} releases are available.`}
       </p>
+      {pagination?.hasMore ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          disabled={pagination.isLoading}
+          onClick={pagination.onLoadMore}
+        >
+          {pagination.isLoading
+            ? 'Loading releases…'
+            : pagination.errorMessage
+              ? 'Retry loading releases'
+              : 'Load more releases'}
+        </Button>
+      ) : null}
+      {pagination?.errorMessage ? (
+        <p role="alert" className="text-xs text-destructive">
+          {pagination.errorMessage}
+        </p>
+      ) : null}
     </div>
   );
 }

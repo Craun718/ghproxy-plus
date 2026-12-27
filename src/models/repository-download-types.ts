@@ -41,10 +41,16 @@ export interface RepositorySummary {
 
 export type RepositoryDataSource = 'github-api' | 'release-page';
 
+export interface RepositoryReleasePage {
+  releases: RepositoryRelease[];
+  nextPage: number | null;
+}
+
 export interface RepositoryResponse {
   repository: RepositorySummary;
   releases: RepositoryRelease[];
   dataSource: RepositoryDataSource;
+  nextPage?: number | null;
 }
 
 export interface AssetRecommendation {

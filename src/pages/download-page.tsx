@@ -89,6 +89,18 @@ export default function DownloadPage() {
     (state) => state.selectRelease
   );
   const selectAsset = useRepositoryDownloadModel((state) => state.selectAsset);
+  const nextReleasePage = useRepositoryDownloadModel(
+    (state) => state.nextReleasePage
+  );
+  const isLoadingReleasePage = useRepositoryDownloadModel(
+    (state) => state.isLoadingReleasePage
+  );
+  const releasePageError = useRepositoryDownloadModel(
+    (state) => state.releasePageError
+  );
+  const loadMoreReleases = useRepositoryDownloadModel(
+    (state) => state.loadMoreReleases
+  );
   const currentRelease = useRepositoryDownloadModel(selectCurrentRelease);
   const currentAsset = useRepositoryDownloadModel(selectCurrentAsset);
   const proxyPath = useRepositoryDownloadModel(selectProxyPath);
@@ -173,6 +185,15 @@ export default function DownloadPage() {
         selectedReleaseId={selectedReleaseId}
         selectedAssetId={selectedAssetId}
         recommendation={recommendation}
+        pagination={{
+          hasMore: nextReleasePage !== null,
+          isLoading: isLoadingReleasePage,
+          errorMessage:
+            releasePageError?.code === 'rate-limit'
+              ? 'GitHub rate limit reached. Wait and retry loading releases.'
+              : releasePageError?.message,
+          onLoadMore: loadMoreReleases
+        }}
         onSelectRelease={selectRelease}
         onSelectAsset={selectAsset}
       />

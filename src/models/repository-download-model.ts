@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { recommendAsset } from '@/lib/asset-matcher';
-import { fetchRepository, RepositoryApiError } from '@/lib/repository-api';
+import {
+  fetchRepository,
+  fetchRepositoryReleasePage,
+  RepositoryApiError
+} from '@/lib/repository-api';
 import { parseRepositoryInput } from './repository-download-schema';
 import type {
   AssetRecommendation,
@@ -43,10 +47,14 @@ export interface RepositoryDownloadModel {
   error: RepositoryError | null;
   notice: string | null;
   userAgent: string;
+  nextReleasePage: number | null;
+  isLoadingReleasePage: boolean;
+  releasePageError: RepositoryError | null;
   requestedSelection: {
     releaseId: string | null;
     assetId: string | null;
   } | null;
+  loadMoreReleases: () => Promise<void>;
   resolveRepository: (
     input: string,
     options?: ResolveRepositoryOptions
@@ -68,6 +76,9 @@ const initialState = {
   error: null,
   notice: null,
   userAgent: '',
+  nextReleasePage: null as number | null,
+  isLoadingReleasePage: false,
+  releasePageError: null as RepositoryError | null,
   requestedSelection: null as RepositoryDownloadModel['requestedSelection']
 };
 
@@ -134,7 +145,8 @@ function restoreAsset(
 }
 
 export function createRepositoryDownloadModel(
-  repositoryFetcher: RepositoryFetcher = fetchRepository
+  repositoryFetcher: RepositoryFetcher = fetchRepository,
+  releasePageFetcher = fetchRepositoryReleasePage
 ) {
   let requestId = 0;
   let abortController: AbortController | null = null;
@@ -175,7 +187,8 @@ export function createRepositoryDownloadModel(
           identifier.repo,
           {
             signal: abortController.signal,
-            token: options.token
+            token: options.token,
+            releaseId: options.releaseId
           }
         );
 
@@ -208,6 +221,7 @@ export function createRepositoryDownloadModel(
             repository: response.repository,
             dataSource: response.dataSource,
             releases: response.releases,
+            nextReleasePage: response.nextPage ?? null,
             selectedReleaseId: selectedRelease?.id ?? null,
             notice: null,
             error: {
@@ -241,6 +255,7 @@ export function createRepositoryDownloadModel(
           dataSource: response.dataSource,
           repository: response.repository,
           releases: response.releases,
+          nextReleasePage: response.nextPage ?? null,
           selectedReleaseId: selectedRelease.id,
           selectedAssetId: options.assetId
             ? (restoredAsset?.id ?? null)
@@ -262,6 +277,48 @@ export function createRepositoryDownloadModel(
         }
 
         set({ status: 'error', error: normalizeError(error) });
+      }
+    },
+
+    loadMoreReleases: async () => {
+      const { repository, nextReleasePage, isLoadingReleasePage } = get();
+      if (!repository || nextReleasePage === null || isLoadingReleasePage)
+        return;
+
+      const currentRequestId = requestId;
+      set({ isLoadingReleasePage: true, releasePageError: null });
+
+      try {
+        const result = await releasePageFetcher(
+          repository.owner,
+          repository.name,
+          nextReleasePage,
+          abortController?.signal
+        );
+        if (currentRequestId !== requestId) return;
+
+        set((state) => {
+          const knownTags = new Set(
+            state.releases.map(({ tagName }) => tagName)
+          );
+          const releases = [...state.releases];
+          for (const release of result.releases) {
+            if (knownTags.has(release.tagName)) continue;
+            knownTags.add(release.tagName);
+            releases.push(release);
+          }
+          return {
+            releases,
+            nextReleasePage: result.nextPage,
+            isLoadingReleasePage: false
+          };
+        });
+      } catch (error) {
+        if (currentRequestId !== requestId) return;
+        set({
+          isLoadingReleasePage: false,
+          releasePageError: normalizeError(error)
+        });
       }
     },
 

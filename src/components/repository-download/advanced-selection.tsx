@@ -1,5 +1,8 @@
 import { AssetList } from '@/components/repository-download/asset-list';
-import { ReleasePicker } from '@/components/repository-download/release-picker';
+import {
+  type ReleasePagination,
+  ReleasePicker
+} from '@/components/repository-download/release-picker';
 import type {
   AssetRecommendation,
   RepositoryRelease
@@ -11,6 +14,7 @@ interface AdvancedSelectionProps {
   selectedReleaseId: string | null;
   selectedAssetId: string | null;
   recommendation: AssetRecommendation | null;
+  pagination?: ReleasePagination;
   onSelectRelease: (releaseId: string) => void;
   onSelectAsset: (assetId: string) => void;
 }
@@ -21,6 +25,7 @@ export default function AdvancedSelection({
   selectedReleaseId,
   selectedAssetId,
   recommendation,
+  pagination,
   onSelectRelease,
   onSelectAsset
 }: AdvancedSelectionProps) {
@@ -30,6 +35,7 @@ export default function AdvancedSelection({
         releases={releases}
         selectedReleaseId={selectedReleaseId}
         onSelect={onSelectRelease}
+        pagination={pagination}
       />
       <AssetList
         assets={currentRelease.assets}

@@ -85,11 +85,11 @@ const repositoryResponse = {
   ]
 };
 
-function createLargeRepositoryResponse() {
+function createLargeRepositoryResponse(releaseCount = 36) {
   return {
     ...repositoryResponse,
-    releases: Array.from({ length: 36 }, (_, releaseIndex) => {
-      const version = 36 - releaseIndex;
+    releases: Array.from({ length: releaseCount }, (_, releaseIndex) => {
+      const version = releaseCount - releaseIndex;
       return {
         id: `release-${version}`,
         name: version === 17 ? 'Nightly Search Target' : `Version ${version}`,
@@ -154,22 +154,30 @@ async function mockGitHubApi(
 
     const requestUrl = new URL(route.request().url());
     const isReleasesRequest = requestUrl.pathname.endsWith('/releases');
+    const pageSize = Number(requestUrl.searchParams.get('per_page') ?? 20);
+    const pageNumber = Number(requestUrl.searchParams.get('page') ?? 1);
+    const offset = (pageNumber - 1) * pageSize;
+    const releaseMatch = /\/releases\/tags\/(.+)$/.exec(requestUrl.pathname);
     const body = isReleasesRequest
-      ? toGitHubReleases(response)
-      : {
-          name: response.repository.name,
-          full_name: response.repository.fullName,
-          owner: { login: response.repository.owner, avatar_url: '' },
-          default_branch: response.repository.defaultBranch,
-          description: response.repository.description,
-          html_url: response.repository.url
-        };
+      ? toGitHubReleases(response).slice(offset, offset + pageSize)
+      : releaseMatch
+        ? toGitHubReleases(response).find(
+            ({ tag_name }) => tag_name === decodeURIComponent(releaseMatch[1])
+          )
+        : {
+            name: response.repository.name,
+            full_name: response.repository.fullName,
+            owner: { login: response.repository.owner, avatar_url: '' },
+            default_branch: response.repository.defaultBranch,
+            description: response.repository.description,
+            html_url: response.repository.url
+          };
 
     return route.fulfill({
-      status: 200,
+      status: body ? 200 : 404,
       contentType: 'application/json',
       headers: corsHeaders,
-      body: JSON.stringify(body)
+      body: JSON.stringify(body ?? { message: 'Not found' })
     });
   });
 }
@@ -304,7 +312,7 @@ test('keeps GitHub authentication optional and sends it only to GitHub', async (
       (request) =>
         request.method() === 'GET' &&
         request.url() ===
-          'https://api.github.com/repos/owner/repo/releases?per_page=100'
+          'https://api.github.com/repos/owner/repo/releases?per_page=20'
     )
   ];
   await page.getByRole('button', { name: 'Find assets' }).click();
@@ -472,6 +480,8 @@ test('filters large release and asset collections without leaking search state',
     name: 'Release',
     exact: true
   });
+  await page.getByRole('button', { name: 'Load more releases' }).click();
+  await expect(page.getByText(/All 36 releases are available/)).toBeVisible();
   await releaseInput.fill('Nightly Search Target');
   await expect(
     page.getByRole('option', { name: /Nightly Search Target/ })
@@ -499,6 +509,36 @@ test('filters large release and asset collections without leaking search state',
   await assetInput.fill('no-matching-asset');
   await expect(page.getByText('No assets match your search.')).toBeVisible();
   expect(page.url()).toBe(selectedUrl);
+});
+
+test('restores a shared release older than the first hundred entries', async ({
+  page
+}) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'GET' &&
+      request.url().startsWith('https://api.github.com/repos/')
+    ) {
+      requests.push(request.url());
+    }
+  });
+  await mockGitHubApi(page, createLargeRepositoryResponse(101));
+  const asset = 'asset:v1.0.0:upload:tool-v1-linux-arm64-search-target.tar.gz';
+  await page.goto(
+    `/download?repo=owner%2Frepo&release=v1.0.0&asset=${encodeURIComponent(asset)}`
+  );
+  await expect(
+    page.getByRole('combobox', { name: 'Asset', exact: true })
+  ).toHaveValue('tool-v1-linux-arm64-search-target.tar.gz');
+  await expect(
+    page.getByText(/This file may not run on your device/)
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  expect(requests.filter((url) => url.includes('/releases'))).toEqual([
+    'https://api.github.com/repos/owner/repo/releases?per_page=20',
+    'https://api.github.com/repos/owner/repo/releases/tags/v1.0.0'
+  ]);
 });
 
 test('keeps both combobox popups within a 320px viewport', async ({ page }) => {
