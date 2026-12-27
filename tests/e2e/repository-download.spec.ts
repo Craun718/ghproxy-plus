@@ -387,7 +387,7 @@ test('queries, switches assets, copies and restores URL state', async ({
   await expect(page.getByText('Manual selection')).toBeVisible();
   await expect
     .poll(() => new URL(page.url()).searchParams.get('asset'))
-    .toBe('release-2:3:SourceCode-v2.0.0.zip');
+    .toBe('asset:v2.0.0:tags:SourceCode-v2.0.0.zip');
 
   await page.getByRole('button', { name: 'Copy proxy link' }).click();
   await expect(page.getByText('Proxy link copied.')).toBeVisible();
@@ -490,7 +490,7 @@ test('filters large release and asset collections without leaking search state',
   await assetInput.press('Enter');
   await expect
     .poll(() => new URL(page.url()).searchParams.get('asset'))
-    .toBe('release-17:asset-17-23:tool-v17-linux-arm64-search-target.tar.gz');
+    .toBe('asset:v17.0.0:upload:tool-v17-linux-arm64-search-target.tar.gz');
   const selectedSearchParams = new URL(page.url()).searchParams;
   expect(selectedSearchParams.has('search')).toBe(false);
   expect(selectedSearchParams.has('query')).toBe(false);
@@ -687,7 +687,7 @@ test('supports the core keyboard path', async ({ page }) => {
   await assetInput.press('Enter');
   await expect
     .poll(() => new URL(page.url()).searchParams.get('asset'))
-    .toBe('release-1:asset-legacy:app-windows-x64-v1.zip');
+    .toBe('asset:v1.0.0:upload:app-windows-x64-v1.zip');
 });
 
 test('loads API Markdown only on the lazy docs route', async ({ page }) => {

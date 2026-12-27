@@ -78,6 +78,9 @@ export default function DownloadPage() {
   );
   const error = useRepositoryDownloadModel((state) => state.error);
   const notice = useRepositoryDownloadModel((state) => state.notice);
+  const requestedSelection = useRepositoryDownloadModel(
+    (state) => state.requestedSelection
+  );
   const resolveRepository = useRepositoryDownloadModel(
     (state) => state.resolveRepository
   );
@@ -106,9 +109,13 @@ export default function DownloadPage() {
     const hasCurrentSelection =
       isRequestedRelease(currentRelease, initialState.releaseId) &&
       (!initialState.assetId || selectedAssetId === initialState.assetId);
+    const hasUnresolvedSelection =
+      notice &&
+      requestedSelection?.releaseId === initialState.releaseId &&
+      requestedSelection.assetId === initialState.assetId;
     if (
       matchesRequestedRepository(repository?.fullName, initialState.repo) &&
-      hasCurrentSelection
+      (hasCurrentSelection || hasUnresolvedSelection)
     ) {
       resolvedRequest.current = requestKey;
       return;
@@ -124,20 +131,34 @@ export default function DownloadPage() {
     currentRelease,
     initialState,
     navigate,
+    notice,
     repository?.fullName,
+    requestedSelection,
     resolveRepository,
     selectedAssetId
   ]);
 
   useEffect(() => {
-    if (!repository) return;
+    if (
+      !repository ||
+      useRepositoryDownloadModel.getState().repository !== repository ||
+      (notice && initialState.assetId && !selectedAssetId)
+    )
+      return;
 
     replaceUrlState({
       repo: repository.fullName,
       releaseId: currentRelease?.tagName ?? null,
       assetId: selectedAssetId
     });
-  }, [currentRelease?.tagName, repository, replaceUrlState, selectedAssetId]);
+  }, [
+    currentRelease?.tagName,
+    initialState.assetId,
+    notice,
+    repository,
+    replaceUrlState,
+    selectedAssetId
+  ]);
 
   const retrySearch = createRepositoryUrlSearch({
     repo: initialState.repo,

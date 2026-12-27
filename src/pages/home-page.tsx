@@ -12,6 +12,7 @@ import {
   selectCurrentRelease,
   useRepositoryDownloadModel
 } from '@/models/repository-download-model';
+import { parseRepositoryInput } from '@/models/repository-download-schema';
 import type { RepositoryErrorCode } from '@/models/repository-download-types';
 
 const errorTitles: Record<RepositoryErrorCode, string> = {
@@ -38,6 +39,7 @@ export default function HomePage() {
   const selectedAssetId = useRepositoryDownloadModel(
     (state) => state.selectedAssetId
   );
+  const notice = useRepositoryDownloadModel((state) => state.notice);
   const error = useRepositoryDownloadModel((state) => state.error);
   const resolveRepository = useRepositoryDownloadModel(
     (state) => state.resolveRepository
@@ -72,10 +74,14 @@ export default function HomePage() {
     }
 
     shouldNavigateToResults.current = false;
+    const preserveSharedSelection =
+      notice && initialState.assetId && !selectedAssetId;
     const search = createRepositoryUrlSearch({
       repo: repository.fullName,
-      releaseId: currentRelease?.tagName ?? null,
-      assetId: selectedAssetId
+      releaseId: preserveSharedSelection
+        ? initialState.releaseId
+        : (currentRelease?.tagName ?? null),
+      assetId: preserveSharedSelection ? initialState.assetId : selectedAssetId
     }).toString();
 
     navigate(
@@ -85,11 +91,31 @@ export default function HomePage() {
       },
       { replace: true }
     );
-  }, [currentRelease?.tagName, navigate, repository, selectedAssetId, status]);
+  }, [
+    currentRelease?.tagName,
+    initialState,
+    navigate,
+    notice,
+    repository,
+    selectedAssetId,
+    status
+  ]);
 
   const handleSubmit = (value: string, githubToken: string) => {
     shouldNavigateToResults.current = true;
+    let sameRepository = false;
+    if (initialState.repo) {
+      try {
+        sameRepository =
+          parseRepositoryInput(value).fullName.toLowerCase() ===
+          parseRepositoryInput(initialState.repo).fullName.toLowerCase();
+      } catch {
+        // The model handles invalid input and displays its validation error.
+      }
+    }
     void resolveRepository(value, {
+      releaseId: sameRepository ? initialState.releaseId : null,
+      assetId: sameRepository ? initialState.assetId : null,
       userAgent: navigator.userAgent,
       token: githubToken
     });

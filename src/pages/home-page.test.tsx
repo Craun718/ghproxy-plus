@@ -201,7 +201,7 @@ describe('HomePage release states', () => {
     expect(await screen.findByText('tool-windows-x64.zip')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/download?repo=owner%2Frepo&release=v1.0.0&asset=release-1%3Aasset-1%3Atool-windows-x64.zip'
+      '/download?repo=owner%2Frepo&release=v1.0.0&asset=asset%3Av1.0.0%3Aupload%3Atool-windows-x64.zip'
     );
   });
 

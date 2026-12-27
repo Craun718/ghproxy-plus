@@ -157,7 +157,11 @@ export function RecommendedAsset({
               />
             </span>
             <div className="min-w-0 space-y-0.5">
-              <CardTitle>No automatic match</CardTitle>
+              <CardTitle>
+                {recommendation?.assetId
+                  ? 'Choose a file'
+                  : 'No automatic match'}
+              </CardTitle>
               <CardDescription>
                 {recommendation?.reasons[0] ||
                   'This release does not contain a reliably matched asset.'}

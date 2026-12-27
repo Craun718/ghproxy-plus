@@ -4,6 +4,7 @@ export interface GitHubUser {
 }
 
 export interface GitHubReleaseAsset {
+  archiveRefType?: 'tags' | 'heads';
   id?: number;
   name: string;
   content_type?: string;

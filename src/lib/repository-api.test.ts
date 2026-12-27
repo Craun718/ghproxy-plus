@@ -239,6 +239,19 @@ describe('fetchRepository', () => {
       downloadUrl: `https://github.com/owner/repo/releases/download/${encodedTagName}/tool-windows-x64.zip`,
       size: 1_572_864
     });
+    const [apiRelease] = releaseResponse();
+    const ordinary = normalizeRepositoryResponse(repository, [
+      {
+        ...apiRelease,
+        tag_name: tagName
+      }
+    ]);
+    expect(result.releases[0]?.assets[0]?.id).toBe(
+      ordinary.releases[0]?.assets[0]?.id
+    );
+    expect(result.releases[0]?.assets[0]?.legacyId).not.toBe(
+      ordinary.releases[0]?.assets[0]?.legacyId
+    );
     expect(result.releases[0]?.assets).toHaveLength(3);
   });
 

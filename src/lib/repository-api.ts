@@ -1,5 +1,6 @@
 import type {
   RepositoryAsset,
+  RepositoryRelease,
   RepositoryResponse
 } from '@/models/repository-download-types';
 import {
@@ -37,6 +38,7 @@ function getSourceCodeAssets(
   refType: 'tags' | 'heads' = 'tags'
 ): GitHubRelease['assets'] {
   return ['tar.gz', 'zip'].map((format) => ({
+    archiveRefType: refType,
     name: `SourceCode-${ref}.${format}`,
     browser_download_url: `https://github.com/${owner}/${repo}/archive/refs/${refType}/${ref}.${format}`
   }));
@@ -115,12 +117,13 @@ async function fetchGitHub<T>(
 }
 
 function normalizeAsset(
-  releaseId: string,
+  release: GitHubRelease,
   asset: GitHubRelease['assets'][number],
   index: number
 ): RepositoryAsset {
   return {
-    id: `${releaseId}:${asset.id ?? index}:${asset.name}`,
+    id: `asset:${encodeURIComponent(release.tag_name)}:${asset.archiveRefType ?? 'upload'}:${encodeURIComponent(asset.name)}`,
+    legacyId: `${release.id}:${asset.id ?? index}:${asset.name}`,
     name: asset.name,
     downloadUrl: asset.browser_download_url,
     size: asset.size ?? null,
@@ -149,19 +152,20 @@ export function normalizeRepositoryResponse(
       url: repository.html_url,
       defaultBranch: repository.default_branch
     },
-    releases: releases.map((release) => {
-      const id = String(release.id);
-      return {
-        id,
-        name: release.name?.trim() || release.tag_name,
-        tagName: release.tag_name,
-        publishedAt: release.published_at ?? null,
-        prerelease: release.prerelease ?? false,
-        assets: release.assets.map((asset, index) =>
-          normalizeAsset(id, asset, index)
-        )
-      };
-    })
+    releases: releases.map(normalizeRelease)
+  };
+}
+
+function normalizeRelease(release: GitHubRelease): RepositoryRelease {
+  return {
+    id: String(release.id),
+    name: release.name?.trim() || release.tag_name,
+    tagName: release.tag_name,
+    publishedAt: release.published_at ?? null,
+    prerelease: release.prerelease ?? false,
+    assets: release.assets.map((asset, index) =>
+      normalizeAsset(release, asset, index)
+    )
   };
 }
 

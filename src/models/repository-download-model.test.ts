@@ -90,6 +90,63 @@ describe('repository download model', () => {
     expect(model.getState().selectedAssetId).toBe('asset-windows');
   });
 
+  it('migrates a unique legacy asset across sources within the requested tag', async () => {
+    const api = createResponse();
+    const [release] = api.releases;
+    const [asset] = release.assets;
+    asset.legacyId = '1:11:tool-windows-x64.zip';
+    const fallbackAsset = { ...asset, legacyId: '0:0:tool-windows-x64.zip' };
+    const fallback = {
+      ...api,
+      dataSource: 'release-page' as const,
+      releases: [{ ...release, id: '0', assets: [fallbackAsset] }]
+    };
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(fallback)
+      .mockResolvedValue(api);
+    const model = createRepositoryDownloadModel(fetcher);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    for (const assetId of [asset.legacyId, fallbackAsset.legacyId, asset.id]) {
+      await model.getState().resolveRepository('owner/repo', {
+        releaseId: release.tagName,
+        assetId
+      });
+      expect(model.getState().selectedAssetId).toBe(asset.id);
+      expect(model.getState().notice).toBeNull();
+    }
+
+    await model.getState().resolveRepository('owner/repo', {
+      releaseId: 'missing-tag',
+      assetId: fallbackAsset.legacyId
+    });
+    expect(model.getState().selectedAssetId).toBeNull();
+    expect(model.getState().notice).toContain('missing-tag');
+  });
+
+  it('leaves the recommendation visible and unselected for an ambiguous shared asset', async () => {
+    const response = createResponse();
+    const [release] = response.releases;
+    const [asset] = release.assets;
+    release.assets.push({ ...asset, id: 'another-asset' });
+    const model = createRepositoryDownloadModel(
+      vi.fn().mockResolvedValue(response)
+    );
+
+    await model.getState().resolveRepository('owner/repo', {
+      releaseId: release.tagName,
+      assetId: '0:0:tool-windows-x64.zip',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+    });
+
+    expect(model.getState().selectedAssetId).toBeNull();
+    expect(model.getState().recommendation?.assetId).toBe(asset.id);
+    expect(model.getState().notice).toContain('Choose a file');
+    model.getState().selectAsset(asset.id);
+    expect(model.getState().selectedAssetId).toBe(asset.id);
+  });
+
   it('does not call the API for invalid input', async () => {
     const fetcher = vi.fn().mockResolvedValue(createResponse());
     const model = createRepositoryDownloadModel(fetcher);

@@ -9,6 +9,7 @@ export type RecommendationConfidence = 'exact' | 'likely' | 'none';
 
 export interface RepositoryAsset {
   id: string;
+  legacyId?: string;
   name: string;
   downloadUrl: string;
   size: number | null;

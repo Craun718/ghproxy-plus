@@ -43,6 +43,10 @@ export interface RepositoryDownloadModel {
   error: RepositoryError | null;
   notice: string | null;
   userAgent: string;
+  requestedSelection: {
+    releaseId: string | null;
+    assetId: string | null;
+  } | null;
   resolveRepository: (
     input: string,
     options?: ResolveRepositoryOptions
@@ -63,7 +67,8 @@ const initialState = {
   recommendation: null,
   error: null,
   notice: null,
-  userAgent: ''
+  userAgent: '',
+  requestedSelection: null as RepositoryDownloadModel['requestedSelection']
 };
 
 const releasePageWarning =
@@ -98,15 +103,34 @@ function normalizeError(error: unknown): RepositoryError {
   };
 }
 
-function findRelease(
-  releases: RepositoryRelease[],
-  releaseId?: string | null
-): RepositoryRelease | undefined {
+function findRelease(releases: RepositoryRelease[], releaseId: string) {
   return (
-    releases.find(
-      (release) => release.id === releaseId || release.tagName === releaseId
-    ) ?? releases[0]
+    releases.find((release) => release.tagName === releaseId) ??
+    releases.find((release) => release.id === releaseId)
   );
+}
+
+function restoreAsset(
+  release: RepositoryRelease,
+  assetId: string,
+  versionSpecified: boolean
+) {
+  const exact = release.assets.find(
+    (asset) => asset.id === assetId || asset.legacyId === assetId
+  );
+  if (exact) return exact;
+
+  const legacyId = /^(\d+):\d+:(.+)$/.exec(assetId);
+  if (
+    !versionSpecified ||
+    !legacyId ||
+    (legacyId[1] === '0') === (release.id === '0')
+  ) {
+    return undefined;
+  }
+
+  const matches = release.assets.filter((asset) => asset.name === legacyId[2]);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export function createRepositoryDownloadModel(
@@ -119,22 +143,12 @@ export function createRepositoryDownloadModel(
     ...initialState,
 
     resolveRepository: async (input, options = {}) => {
+      const userAgent = options.userAgent ?? get().userAgent;
       const currentRequestId = ++requestId;
       abortController?.abort();
       abortController = new AbortController();
 
-      set({
-        status: 'validating',
-        input,
-        dataSource: null,
-        repository: null,
-        releases: [],
-        selectedReleaseId: null,
-        selectedAssetId: null,
-        recommendation: null,
-        error: null,
-        notice: null
-      });
+      set({ ...initialState, status: 'validating', input });
 
       let identifier: RepositoryIdentifier;
       try {
@@ -153,19 +167,7 @@ export function createRepositoryDownloadModel(
         return;
       }
 
-      const userAgent = options.userAgent ?? get().userAgent;
-      set({
-        status: 'loading',
-        input: identifier.fullName,
-        dataSource: null,
-        repository: null,
-        releases: [],
-        selectedReleaseId: null,
-        selectedAssetId: null,
-        recommendation: null,
-        userAgent,
-        error: null
-      });
+      set({ status: 'loading', input: identifier.fullName, userAgent });
 
       try {
         const response: RepositoryResponse = await repositoryFetcher(
@@ -195,10 +197,10 @@ export function createRepositoryDownloadModel(
           return;
         }
 
-        const selectedRelease = findRelease(
-          response.releases,
-          options.releaseId
-        );
+        const requestedRelease = options.releaseId
+          ? findRelease(response.releases, options.releaseId)
+          : response.releases[0];
+        const selectedRelease = requestedRelease ?? response.releases[0];
 
         if (!selectedRelease || selectedRelease.assets.length === 0) {
           set({
@@ -220,17 +222,18 @@ export function createRepositoryDownloadModel(
           selectedRelease.assets,
           userAgent
         );
-        const restoredAsset = selectedRelease.assets.find(
-          (asset) => asset.id === options.assetId
-        );
-        const releaseWasRestored = options.releaseId
-          ? selectedRelease.id === options.releaseId ||
-            selectedRelease.tagName === options.releaseId
-          : true;
-        const selectionNotice = !releaseWasRestored
+        const restoredAsset =
+          options.assetId && requestedRelease
+            ? restoreAsset(
+                selectedRelease,
+                options.assetId,
+                Boolean(options.releaseId)
+              )
+            : undefined;
+        const selectionNotice = !requestedRelease
           ? `Release “${options.releaseId}” is unavailable. The latest release was selected.`
           : options.assetId && !restoredAsset
-            ? 'The shared asset is unavailable. A recommendation was selected when possible.'
+            ? 'The shared asset is unavailable. Choose a file to continue.'
             : null;
 
         set({
@@ -239,10 +242,16 @@ export function createRepositoryDownloadModel(
           repository: response.repository,
           releases: response.releases,
           selectedReleaseId: selectedRelease.id,
-          selectedAssetId: restoredAsset?.id ?? recommendation.assetId ?? null,
+          selectedAssetId: options.assetId
+            ? (restoredAsset?.id ?? null)
+            : recommendation.assetId,
           recommendation,
           error: null,
-          notice: selectionNotice
+          notice: selectionNotice,
+          requestedSelection: {
+            releaseId: options.releaseId ?? null,
+            assetId: options.assetId ?? null
+          }
         });
       } catch (error) {
         if (
