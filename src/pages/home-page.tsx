@@ -48,8 +48,10 @@ export default function HomePage() {
   const currentRelease = useRepositoryDownloadModel(selectCurrentRelease);
 
   useEffect(() => {
+    if (retry) {
+      initialQueryStarted.current = true;
+    }
     if (
-      retry ||
       initialQueryStarted.current ||
       !initialState.repo ||
       status !== 'idle'
