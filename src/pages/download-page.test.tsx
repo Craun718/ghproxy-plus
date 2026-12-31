@@ -191,12 +191,22 @@ describe('DownloadPage', () => {
     expect(
       screen.queryByText(/All 1 releases are available/)
     ).not.toBeInTheDocument();
-    await userEvent
-      .setup()
-      .click(screen.getByRole('link', { name: 'Search another repository' }));
-    expect(screen.getByLabelText('GitHub repository')).toHaveValue(
+    const fetchMock = vi.mocked(fetch);
+    const requestCount = fetchMock.mock.calls.length;
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole('link', { name: 'Search another repository' })
+    );
+    expect(await screen.findByLabelText('GitHub repository')).toHaveValue(
       'owner/repo'
     );
+    expect(await screen.findByLabelText('GitHub token')).toBeVisible();
+    expect(useRepositoryDownloadModel.getState().status).toBe('idle');
+    expect(fetchMock).toHaveBeenCalledTimes(requestCount);
+
+    await user.type(screen.getByLabelText('GitHub token'), 'github_pat_test');
+    await user.click(screen.getByRole('button', { name: 'Find assets' }));
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(requestCount);
   });
 
   it('returns a rate-limited result to a prefilled token retry form', async () => {
