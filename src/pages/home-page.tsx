@@ -1,6 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LoadingResult } from '@/components/repository-download/loading-result';
 import { RepositorySearchForm } from '@/components/repository-download/repository-search-form';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,6 +28,7 @@ const errorTitles: Record<RepositoryErrorCode, string> = {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const retry = useLocation().state?.retry === true;
   const { initialState } = useRepositoryUrlState();
   const [input, setInput] = useState(initialState.repo);
   const [token, setToken] = useState('');
@@ -48,6 +49,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (
+      retry ||
       initialQueryStarted.current ||
       !initialState.repo ||
       status !== 'idle'
@@ -62,7 +64,7 @@ export default function HomePage() {
       assetId: initialState.assetId,
       userAgent: navigator.userAgent
     });
-  }, [initialState, resolveRepository, status]);
+  }, [initialState, resolveRepository, retry, status]);
 
   useEffect(() => {
     if (
@@ -144,7 +146,7 @@ export default function HomePage() {
             token={token}
             status={status}
             errorMessage={fieldError}
-            promptForToken={error?.code === 'rate-limit'}
+            promptForToken={retry || error?.code === 'rate-limit'}
             onValueChange={setInput}
             onTokenChange={setToken}
             onSubmit={handleSubmit}
