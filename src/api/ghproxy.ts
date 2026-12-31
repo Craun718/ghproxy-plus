@@ -36,8 +36,8 @@ const PREFLIGHT_INIT = {
   status: 204,
   headers: new Headers({
     'access-control-allow-origin': '*',
-    'access-control-allow-methods':
-      'GET,POST,PUT,PATCH,TRACE,DELETE,HEAD,OPTIONS',
+    'access-control-allow-methods': 'GET,POST,HEAD,OPTIONS',
+    'access-control-allow-headers': 'Range,If-Range,Git-Protocol,Content-Type',
     'access-control-max-age': '1728000'
   })
 } as ResponseInit;
@@ -122,10 +122,7 @@ export async function ghproxy(c: Context) {
 
 async function httpHandler(req: HonoRequest, pathname: string) {
   // preflight
-  if (
-    req.method === 'OPTIONS' &&
-    req.header('access-control-request-method') !== undefined
-  ) {
+  if (req.method === 'OPTIONS') {
     return new Response(null, PREFLIGHT_INIT);
   }
 
