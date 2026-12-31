@@ -161,6 +161,44 @@ describe('DownloadPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('explains incomplete history after the latest-release page fallback', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith('/releases/latest')) {
+          return Promise.resolve(
+            new Response(
+              '<include-fragment src="https://github.com/owner/repo/releases/expanded_assets/v1"></include-fragment>'
+            )
+          );
+        }
+        if (url.includes('/expanded_assets/')) {
+          return Promise.resolve(
+            new Response(
+              '<a href="/owner/repo/releases/download/v1/app-windows-x64.zip">app</a>'
+            )
+          );
+        }
+        return Promise.resolve(Response.json({}, { status: 429 }));
+      })
+    );
+    renderApp('/download?repo=owner%2Frepo');
+
+    expect(
+      await screen.findByText(/Only the latest release is available/)
+    ).toBeVisible();
+    expect(
+      screen.queryByText(/All 1 releases are available/)
+    ).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('link', { name: 'Search another repository' }));
+    expect(screen.getByLabelText('GitHub repository')).toHaveValue(
+      'owner/repo'
+    );
+  });
+
   it('returns a rate-limited result to a prefilled token retry form', async () => {
     mockGitHubRateLimit();
     renderApp('/download?repo=owner%2Frepo');
