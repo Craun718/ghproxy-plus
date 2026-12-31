@@ -205,6 +205,7 @@ export default function DownloadPage() {
       <div className="flex flex-col items-start gap-2">
         <Link
           to={dataSource === 'release-page' ? `/?${retrySearch}` : '/'}
+          state={{ retry: dataSource === 'release-page' }}
           onClick={reset}
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
