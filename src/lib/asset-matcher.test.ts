@@ -70,6 +70,19 @@ describe('recommendAsset', () => {
     );
   });
 
+  it('prefers compatible binaries regardless of release asset order', () => {
+    const assets = [
+      createAsset('tool-linux-aarch64.deb'),
+      createAsset('tool-linux-x86_64')
+    ];
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36';
+
+    expect(recommendAsset(assets, userAgent).assetId).toBe('tool-linux-x86_64');
+    expect(recommendAsset([...assets].reverse(), userAgent).assetId).toBe(
+      'tool-linux-x86_64'
+    );
+  });
+
   it('does not recommend source archives automatically', () => {
     const result = recommendAsset(
       [createAsset('SourceCode-main.zip')],
