@@ -277,13 +277,17 @@ export function recommendAsset(
         asset,
         index,
         score,
+        hasConflict: platformMismatch || architectureMismatch,
         platformMatch,
         architectureMatch
       };
     })
     .filter((candidate) => candidate.score > 0)
     .sort(
-      (left, right) => right.score - left.score || left.index - right.index
+      (left, right) =>
+        Number(left.hasConflict) - Number(right.hasConflict) ||
+        right.score - left.score ||
+        left.index - right.index
     );
 
   const best = ranked[0];
