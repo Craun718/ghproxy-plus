@@ -764,7 +764,7 @@ pnpm build
   锁文件改动。本次不创建 tag、不推送、不发布远端 Release 或部署。
 - 已通过类型检查、Biome、109 项测试与生产构建，并确认产物包含新版本。
 
-### P23：下载兼容性、分享恢复与 Release 分页（已完成）
+### P23：下载兼容性、分享恢复与 Release 分页（已实现，完整兜底重试 E2E 待补充）
 
 - 保留推荐候选和评分。在结果卡及资产列表标记推荐项，当前选择出现已知的设备平台或
   架构冲突时，在下载按钮前给出文字警告，允许继续下载或复制链接。
@@ -776,8 +776,10 @@ pnpm build
   分享指定版本不在首批时按 tag 查找，兼容旧数字 ID。后续分页匿名发起，失败保留
   已有结果与选择。HTML 兜底仍仅支持最新 Release。
 - HTML 兜底提示仅最新 Release；返回预填重试表单或点击首页徽标不得自动重查旧仓库。
-  提交临时 Token 后恢复 REST 首批结果，后续分页仍受匿名额度限制。相关组件回归、类型检查、
-  Biome、122 项测试、构建与 GitHub Actions 中 26 项桌面/移动 Chromium E2E 均通过。
+  提交临时 Token 后恢复 REST 首批结果，后续分页仍受匿名额度限制。修订 `63bab42` 的
+  [Quality CI](https://github.com/Craun718/ghproxy-plus/actions/runs/53011484471)
+  中类型检查、Biome、122 项单元/组件测试、构建及现有 26 项桌面/移动 Chromium E2E 均通过。
+  HTML 兜底成功、返回预填表单并提交有效 Token 的完整路径由组件测试覆盖，尚未补充浏览器 E2E。
 - 本地 Chrome 使用 101 个 Release、每个 Release 28 个资产的模拟仓库重复测量 9 次。
   首次查询仍发出 2 个 GET。Release 首批 JSON 从 606,496 B 降至 121,135 B，
   gzip 从 19,592 B 降至 4,217 B。提交查询到下载按钮可见的中位耗时从 91 ms 降至
@@ -902,4 +904,5 @@ Craun718 选择性同步于 2026-08-09 完成。2026-08-10 根据 PR #2 review �
 - 下载结果页与其高级选择器不进入首页初始 JavaScript。
 - 自动化覆盖 320px、390px、768px、1280px、1440px 断点，Token 展开态、桌面和
   移动核心流程、键盘路径、axe，以及 LCP < 2.5s、CLS < 0.1、INP < 200ms 的
-  本地浏览器冒烟预算。当前 Vitest 122/122、Playwright 26/26 通过。
+  本地浏览器冒烟预算。修订 `63bab42` 的 [Quality CI](https://github.com/Craun718/ghproxy-plus/actions/runs/53011484471)
+  中 Vitest 122/122、现有 Playwright 26/26 通过；完整 HTML 兜底后提交 Token 路径的浏览器 E2E 待补充。
