@@ -205,6 +205,21 @@ describe('HomePage release states', () => {
     );
   });
 
+  it('automatically restores a legacy shared search URL', async () => {
+    mockRepositoryResponse(
+      createResponse([
+        createRelease('release-1', 'v1.0.0', [
+          createAsset('asset-1', 'tool-windows-x64.zip')
+        ])
+      ])
+    );
+    renderApp('/?repo=owner%2Frepo&release=v1.0.0');
+    expect(await screen.findByText('tool-windows-x64.zip')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/download?repo=owner%2Frepo&release=v1.0.0'
+    );
+  });
+
   it('shows a dedicated state when no releases exist', async () => {
     useRepositoryDownloadModel.setState({
       status: 'empty',

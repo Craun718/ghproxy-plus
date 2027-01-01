@@ -14,6 +14,7 @@ import type { RepositoryRelease } from '@/models/repository-download-types';
 
 export interface ReleasePagination {
   hasMore: boolean;
+  latestOnly?: boolean;
   isLoading: boolean;
   errorMessage?: string;
   onLoadMore: () => void;
@@ -114,7 +115,9 @@ export function ReleasePicker({
       <p className="text-xs text-muted-foreground">
         {pagination?.hasMore
           ? `Search by name or tag across ${releases.length} loaded releases.`
-          : `Search by release name or tag. All ${releases.length} releases are available.`}
+          : pagination?.latestOnly
+            ? 'GitHub API rate-limited. Only the latest release is available; retry with a token from the search page.'
+            : `Search by release name or tag. All ${releases.length} releases are available.`}
       </p>
       {pagination?.hasMore ? (
         <Button

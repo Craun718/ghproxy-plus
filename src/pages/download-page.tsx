@@ -65,6 +65,7 @@ export default function DownloadPage() {
   const resolvedRequest = useRef<string | null>(null);
 
   const status = useRepositoryDownloadModel((state) => state.status);
+  const dataSource = useRepositoryDownloadModel((state) => state.dataSource);
   const repository = useRepositoryDownloadModel((state) => state.repository);
   const releases = useRepositoryDownloadModel((state) => state.releases);
   const selectedReleaseId = useRepositoryDownloadModel(
@@ -187,6 +188,7 @@ export default function DownloadPage() {
         recommendation={recommendation}
         pagination={{
           hasMore: nextReleasePage !== null,
+          latestOnly: dataSource === 'release-page',
           isLoading: isLoadingReleasePage,
           errorMessage:
             releasePageError?.code === 'rate-limit'
@@ -202,7 +204,8 @@ export default function DownloadPage() {
     <div className="mx-auto w-full max-w-5xl space-y-3">
       <div className="flex flex-col items-start gap-2">
         <Link
-          to="/"
+          to={dataSource === 'release-page' ? `/?${retrySearch}` : '/'}
+          state={{ retry: dataSource === 'release-page' }}
           onClick={reset}
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
