@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import app from '../api';
 import apiRouter from './route';
 
 describe('retired GitHub query routes', () => {
@@ -10,4 +11,36 @@ describe('retired GitHub query routes', () => {
       expect(response.status).toBe(404);
     }
   );
+});
+
+describe('cross-origin downloads', () => {
+  it('handles supported download preflight locally', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const response = await app.request(
+        '/api/ghproxy/https://github.com/owner/repo/releases/download/v1/asset.zip',
+        {
+          method: 'OPTIONS',
+          headers: {
+            Origin: 'https://frontend.example',
+            'Access-Control-Request-Method': 'GET',
+            'Access-Control-Request-Headers': 'range,if-range'
+          }
+        }
+      );
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+      expect(response.headers.get('Access-Control-Allow-Methods')).toBe(
+        'GET,POST,HEAD,OPTIONS'
+      );
+      expect(response.headers.get('Access-Control-Allow-Headers')).toContain(
+        'If-Range'
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
