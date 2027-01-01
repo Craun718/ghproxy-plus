@@ -16,7 +16,7 @@ arrive, while their transient search state remains local to each component.
 
 ## Requirements
 
-- Node.js 22 or newer
+- Node.js 22.12 or newer
 - pnpm 11.9.0
 
 Install the exact dependency graph:
