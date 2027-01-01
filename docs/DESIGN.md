@@ -4,8 +4,8 @@
 
 - 状态：当前工作区权威方案（Source of Truth）；P15 API 文档 ping 示例动态使用
   当前 origin 已完成；P16 Safari 下载路由代码已落地，真实部署待验证；P17 Release 页面解析
-  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成；P23 下载兼容性、分享恢复与 Release 分页已实现
-- 最近更新：2027-01-01
+  兜底、P18 Vite 迁移及跨主版本依赖升级、P19 HTTPS Git 克隆支持已完成；P20 v2.1.0 本地发布准备完成，待手动推送及发布；P21 页脚版本号与构建日期、P22 v2.1.1 版本升级已完成；P23 下载兼容性、分享恢复与 Release 分页已实现；P24 Hono 5.x 升级已实现，CI 浏览器验证待完成
+- 最近更新：2027-01-02
 - 适用范围：前端产品交互、前端架构、前后端数据边界、工程规范与验收标准
 - 配套清单：根目录 `TODO.md`
 
@@ -108,7 +108,7 @@ Hono、Cloudflare Workers 部署形态以及 `/api/ghproxy/` 代理能力继续�
 
 - 运行时：React 19。
 - 构建工具：Vite。
-- 服务端/API：Hono，部署到 Cloudflare Workers。
+- 服务端/API：Hono 5.x（ESM），部署到 Cloudflare Workers。
 - 样式：Tailwind CSS。
 - UI 体系：shadcn/ui。
 - shadcn/ui 风格：Luma style。
@@ -785,6 +785,18 @@ pnpm build
   gzip 从 19,592 B 降至 4,217 B。提交查询到下载按钮可见的中位耗时从 91 ms 降至
   86 ms。耗时反映本地模拟环境。
 
+### P24：Hono 5.x 大版本升级（已实现，CI 验证待完成）
+
+- 依据 Hono v5 迁移指南升级主依赖，保持 pnpm 11.9.0 和依赖最低发布年龄策略，不关闭
+  或豁免该策略。优先选择满足策略的最新稳定 5.x；5.0.8 尚未满足 24 小时发布年龄时使用 5.0.7。
+- 现有 ESM 与 TypeScript Bundler 模块解析保持不变，Node.js 最低版本声明同步为 22.12。
+  Cloudflare Workers 继续使用原生 fetch 入口，不额外引入未使用的运行时 adapter。
+- 保留现有 API 路由、代理行为、静态资源与前端架构；仅修正 v5 不兼容处。
+  冻结锁文件安装、类型检查、Biome、125 项单元/组件测试（含新增 Worker 入口 ping
+  回归）、Vite 构建和 Wrangler dry-run 已在 Node.js 24 环境通过。原有 API 代码无需
+  修改；shadcn 间接依赖仍独立使用 Hono 4.x。Chromium E2E 因本地浏览器下载返回 403
+  待 CI 验证；Wrangler 本地运行因环境的网络接口限制未能启动。未实际发布或部署。
+
 ## 10. 验收定义
 
 重构只有在以下条件全部满足时才算完成：
@@ -841,7 +853,7 @@ Craun718 选择性同步于 2026-08-09 完成。2026-08-10 根据 PR #2 review �
 
 当前基线：
 
-- Node.js 支持版本为 22 及以上，包管理器固定为 pnpm 11.9.0；仓库仅保留
+- Node.js 支持版本为 22.12 及以上，包管理器固定为 pnpm 11.9.0；仓库仅保留
   `pnpm-lock.yaml`。
 - Cloudflare Worker 名称为 `ghproxy-plus-backend`，构建和 Wrangler dry-run 已通过；
   真实部署、自定义域、变量、路由和其他 Cloudflare 环境资源迁移尚未执行。

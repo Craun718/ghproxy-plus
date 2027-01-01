@@ -2,6 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import app from '../api';
 import apiRouter from './route';
 
+describe('API health route', () => {
+  it('returns a JSON ping response through the Worker entry point', async () => {
+    const response = await app.request('/api/ping');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toContain('application/json');
+    expect(await response.json()).toMatchObject({
+      message: 'pong',
+      timestamp: expect.any(String)
+    });
+  });
+});
+
 describe('retired GitHub query routes', () => {
   it.each(['/repos/owner/repo/releases', '/download/github.com/owner/repo'])(
     'does not expose %s',
